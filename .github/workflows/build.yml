@@ -18,85 +18,81 @@ jobs:
           docker run --rm \
             -v "${GITHUB_WORKSPACE}/android:/mnt/android" \
             -w /mnt/android \
-            ubuntu:18.04 bash -euxo pipefail -c '
-              apt-get update
-              DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-                bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
-                git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32z1-dev \
-                libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils \
-                lzop pngcrush rsync schedtool squashfs-tools unzip w3m xsltproc \
-                zip zlib1g-dev openjdk-8-jdk python
-
-              # Download the official Repo launcher directly.
-              # Validate it before installing so an HTML error page cannot be
-              # executed as /usr/local/bin/repo.
-              rm -f /usr/local/bin/repo /tmp/repo-launcher
-              curl --fail --location --retry 5 --retry-delay 3 \
-                https://storage.googleapis.com/git-repo-downloads/repo \
-                --output /tmp/repo-launcher
-              if ! head -n 1 /tmp/repo-launcher | grep -q '^#!'; then
-                echo "ERROR: Repo download is not a script; first lines follow:"
-                head -n 5 /tmp/repo-launcher
-                exit 1
-              fi
-              install -m 755 /tmp/repo-launcher /usr/local/bin/repo
-              rm -f /tmp/repo-launcher
-              repo --version
-
-              cd /mnt/android
-
-              # Initialize using the LineageOS manifest repository.
-              repo init --depth=1 \
-                -u https://github.com/LineageOS/android.git \
-                -b lineage-15.1 \
-                --repo-rev=v2.32
-
-              # Add the supplied device-specific local manifest before syncing.
-              mkdir -p .repo/local_manifests
-              cat > .repo/local_manifests/gtexswifi.xml <<'MANIFEST_EOF'
-<?xml version="1.0" encoding="UTF-8"?>
-<!-- Ablegen unter .repo/local_manifests/gtexswifi.xml, danach: repo sync -c -j8 -->
-<manifest>
-  <remote name="codeberg" fetch="https://codeberg.org/" />
-
-  <!-- Device-Tree (Repo-Name ggf. anpassen) -->
-  <project name="Abdulghani121/android_device_samsung_gtexswifi"
-           path="device/samsung/gtexswifi"
-           remote="codeberg" revision="los15.1" />
-
-  <!-- Kernel 3.10.108 mit Binder-Backport (hwbinder/vndbinder) -->
-  <project name="Abdulghani121/android_kernel_samsung_gtexswifi"
-           path="kernel/samsung/gtexswifi"
-           remote="codeberg" revision="los15.1" />
-
-  <!-- hardware/sprd mit den 8.1-Aenderungen -->
-  <project name="Abdulghani121/android_hardware_sprd"
-           path="hardware/sprd"
-           remote="codeberg" revision="los15.1" />
-
- <!-- hardware/sprd mit den 8.1-Aenderungen -->
-  <project name="Abdulghani121/android_prebuilts_gcc_linux-x86_arm_arm-eabi-7.5"
-           path="prebuilts/gcc/linux-x86/arm/arm-eabi-7.5"
-           remote="codeberg" revision="linaro-7.5.0-2019.12" />
-
-  <!-- hardware/sprd mit den 8.1-Aenderungen -->
-  <project name="Abdulghani121/vendor_samsung_gtexswifi"
-           path="vendor/samsung/gtexswifi"
-           remote="codeberg" revision="cm-14.1" />
-
-
-
-  <!-- aus lineage.dependencies des Device-Trees; falls es den Branch nicht gibt, Zeile entfernen oder revision anpassen -->
-  <project name="LineageOS/android_external_stlport"
-           path="external/stlport"
-           remote="github" revision="lineage-15.1" />
-</manifest>
-MANIFEST_EOF
-
-              repo sync -c --no-clone-bundle --no-tags --depth=1 -j"$(nproc)"
-
-              # Keep .repo. Do not delete it before the build.
-              source build/envsetup.sh
-              lunch lineage_gtexswifi-userdebug
-              mka bacon -j"$(nproc)"
-            '
+            ubuntu:18.04 bash -euxo pipefail <<'CONTAINER_SCRIPT'
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
+            git git-lfs gnupg gperf imagemagick lib32ncurses5-dev lib32z1-dev \
+            libncurses5-dev libsdl1.2-dev libssl-dev libxml2 libxml2-utils \
+            lzop pngcrush rsync schedtool squashfs-tools unzip w3m xsltproc \
+            zip zlib1g-dev openjdk-8-jdk python
+          
+          # Download and validate the official Repo launcher.
+          rm -f /usr/local/bin/repo /tmp/repo-launcher
+          curl --fail --location --retry 5 --retry-delay 3 \
+            https://storage.googleapis.com/git-repo-downloads/repo \
+            --output /tmp/repo-launcher
+          if ! head -n 1 /tmp/repo-launcher | grep -q '^#!'; then
+            echo "ERROR: Repo download is not a script; first lines follow:"
+            head -n 5 /tmp/repo-launcher
+            exit 1
+          fi
+          install -m 755 /tmp/repo-launcher /usr/local/bin/repo
+          rm -f /tmp/repo-launcher
+          repo --version
+          
+          cd /mnt/android
+          repo init --depth=1 \
+            -u https://github.com/LineageOS/android.git \
+            -b lineage-15.1 \
+            --repo-rev=v2.32
+          
+          # Install the supplied device manifest before syncing sources.
+          mkdir -p .repo/local_manifests
+          cat > .repo/local_manifests/gtexswifi.xml <<'MANIFEST_EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!-- Ablegen unter .repo/local_manifests/gtexswifi.xml, danach: repo sync -c -j8 -->
+          <manifest>
+            <remote name="codeberg" fetch="https://codeberg.org/" />
+          
+            <!-- Device-Tree (Repo-Name ggf. anpassen) -->
+            <project name="Abdulghani121/android_device_samsung_gtexswifi"
+                     path="device/samsung/gtexswifi"
+                     remote="codeberg" revision="los15.1" />
+          
+            <!-- Kernel 3.10.108 mit Binder-Backport (hwbinder/vndbinder) -->
+            <project name="Abdulghani121/android_kernel_samsung_gtexswifi"
+                     path="kernel/samsung/gtexswifi"
+                     remote="codeberg" revision="los15.1" />
+          
+            <!-- hardware/sprd mit den 8.1-Aenderungen -->
+            <project name="Abdulghani121/android_hardware_sprd"
+                     path="hardware/sprd"
+                     remote="codeberg" revision="los15.1" />
+          
+           <!-- hardware/sprd mit den 8.1-Aenderungen -->
+            <project name="Abdulghani121/android_prebuilts_gcc_linux-x86_arm_arm-eabi-7.5"
+                     path="prebuilts/gcc/linux-x86/arm/arm-eabi-7.5"
+                     remote="codeberg" revision="linaro-7.5.0-2019.12" />
+          
+            <!-- hardware/sprd mit den 8.1-Aenderungen -->
+            <project name="Abdulghani121/vendor_samsung_gtexswifi"
+                     path="vendor/samsung/gtexswifi"
+                     remote="codeberg" revision="cm-14.1" />
+          
+          
+          
+            <!-- aus lineage.dependencies des Device-Trees; falls es den Branch nicht gibt, Zeile entfernen oder revision anpassen -->
+            <project name="LineageOS/android_external_stlport"
+                     path="external/stlport"
+                     remote="github" revision="lineage-15.1" />
+          </manifest>
+          MANIFEST_EOF
+          
+          repo sync -c --no-clone-bundle --no-tags --depth=1 -j"$(nproc)"
+          
+          # Keep .repo for the build and subsequent troubleshooting.
+          source build/envsetup.sh
+          lunch lineage_gtexswifi-userdebug
+          mka bacon -j"$(nproc)"
+          CONTAINER_SCRIPT
