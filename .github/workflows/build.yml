@@ -14,7 +14,7 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android /opt/hostedtoolcache/CodeQL
           sudo docker image prune --all --force || true
           sudo apt-get clean
-          mkdir -p /mnt/android/lineage
+          sudo mkdir -p /mnt/android/lineage
           sudo chmod -R 777 /mnt/android
           df -h
 
