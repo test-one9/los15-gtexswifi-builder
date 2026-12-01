@@ -27,11 +27,20 @@ jobs:
                 lzop pngcrush rsync schedtool squashfs-tools unzip w3m xsltproc \
                 zip zlib1g-dev openjdk-8-jdk python
 
-              # Install the official Android repo launcher.
-              git clone --depth=1 --branch v2.32 \
-                https://gerrit.googlesource.com/git-repo /tmp/git-repo
-              install -m 755 /tmp/git-repo/repo /usr/local/bin/repo
-              rm -rf /tmp/git-repo
+              # Download the official Repo launcher directly.
+              # Validate it before installing so an HTML error page cannot be
+              # executed as /usr/local/bin/repo.
+              rm -f /usr/local/bin/repo /tmp/repo-launcher
+              curl --fail --location --retry 5 --retry-delay 3 \
+                https://storage.googleapis.com/git-repo-downloads/repo \
+                --output /tmp/repo-launcher
+              if ! head -n 1 /tmp/repo-launcher | grep -q '^#!'; then
+                echo "ERROR: Repo download is not a script; first lines follow:"
+                head -n 5 /tmp/repo-launcher
+                exit 1
+              fi
+              install -m 755 /tmp/repo-launcher /usr/local/bin/repo
+              rm -f /tmp/repo-launcher
               repo --version
 
               cd /mnt/android
