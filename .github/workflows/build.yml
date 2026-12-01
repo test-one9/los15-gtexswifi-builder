@@ -41,10 +41,9 @@ jobs:
                 libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool \
                 squashfs-tools xsltproc zip zlib1g-dev openjdk-8-jdk python python3 ca-certificates
 
-              mkdir -p ~/bin
-              curl -fSL https://storage.googleapis.com/git-repo-downloads/repo -o ~/bin/repo
-              chmod a+x ~/bin/repo
-              export PATH="$HOME/bin:$PATH"
+              git clone --depth=1 --branch v2.32 https://googlesource.com /tmp/git-repo
+              install -m 755 /tmp/git-repo/repo /usr/local/bin/repo
+              rm -rf /tmp/git-repo
 
               mkdir -p /mnt/android/lineage/.repo/local_manifests
               cd /mnt/android/lineage
