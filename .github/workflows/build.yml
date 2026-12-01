@@ -42,14 +42,47 @@ jobs:
                 -b lineage-15.1 \
                 --repo-rev=v2.32
 
-              # If your original workflow uses a local manifest, create it here
-              # under .repo/local_manifests/ before running repo sync.
-              #
-              # Example:
-              # mkdir -p .repo/local_manifests
-              # cat > .repo/local_manifests/device.xml <<EOF
-              # ... your existing local manifest XML ...
-              # EOF
+              # Add the supplied device-specific local manifest before syncing.
+              mkdir -p .repo/local_manifests
+              cat > .repo/local_manifests/gtexswifi.xml <<'MANIFEST_EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Ablegen unter .repo/local_manifests/gtexswifi.xml, danach: repo sync -c -j8 -->
+<manifest>
+  <remote name="codeberg" fetch="https://codeberg.org/" />
+
+  <!-- Device-Tree (Repo-Name ggf. anpassen) -->
+  <project name="Abdulghani121/android_device_samsung_gtexswifi"
+           path="device/samsung/gtexswifi"
+           remote="codeberg" revision="los15.1" />
+
+  <!-- Kernel 3.10.108 mit Binder-Backport (hwbinder/vndbinder) -->
+  <project name="Abdulghani121/android_kernel_samsung_gtexswifi"
+           path="kernel/samsung/gtexswifi"
+           remote="codeberg" revision="los15.1" />
+
+  <!-- hardware/sprd mit den 8.1-Aenderungen -->
+  <project name="Abdulghani121/android_hardware_sprd"
+           path="hardware/sprd"
+           remote="codeberg" revision="los15.1" />
+
+ <!-- hardware/sprd mit den 8.1-Aenderungen -->
+  <project name="Abdulghani121/android_prebuilts_gcc_linux-x86_arm_arm-eabi-7.5"
+           path="prebuilts/gcc/linux-x86/arm/arm-eabi-7.5"
+           remote="codeberg" revision="linaro-7.5.0-2019.12" />
+
+  <!-- hardware/sprd mit den 8.1-Aenderungen -->
+  <project name="Abdulghani121/vendor_samsung_gtexswifi"
+           path="vendor/samsung/gtexswifi"
+           remote="codeberg" revision="cm-14.1" />
+
+
+
+  <!-- aus lineage.dependencies des Device-Trees; falls es den Branch nicht gibt, Zeile entfernen oder revision anpassen -->
+  <project name="LineageOS/android_external_stlport"
+           path="external/stlport"
+           remote="github" revision="lineage-15.1" />
+</manifest>
+MANIFEST_EOF
 
               repo sync -c --no-clone-bundle --no-tags --depth=1 -j"$(nproc)"
 
