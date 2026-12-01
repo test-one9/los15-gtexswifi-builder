@@ -1,0 +1,108 @@
+name: Build LineageOS 15.1 (gtexswifi)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-20.04
+
+    steps:
+      - name: Maximize Disk Space on GitHub Runner
+        run: |
+          df -h
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          sudo docker image prune --all --force || true
+          sudo apt-get clean
+          df -h
+
+      - name: Configure Swap & Environment
+        run: |
+          sudo fallocate -l 12G /mnt/swapfile
+          sudo chmod 600 /mnt/swapfile
+          sudo mkswap /mnt/swapfile
+          sudo swapon /mnt/swapfile
+          free -h
+
+      - name: Install Build Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
+            git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev \
+            lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev \
+            libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool \
+            squashfs-tools xsltproc zip zlib1g-dev openjdk-8-jdk python2
+          sudo ln -sf /usr/bin/python2 /usr/bin/python
+
+      - name: Install Repo Tool
+        run: |
+          mkdir -p ~/.bin
+          curl https://googleapis.com > ~/.bin/repo
+          chmod a+x ~/.bin/repo
+          echo "$HOME/.bin" >> $GITHUB_PATH
+
+      - name: Initialize Repo & Add gtexswifi Local Manifest
+        run: |
+          mkdir -p /mnt/android/lineage/.repo/local_manifests
+          cd /mnt/android/lineage
+
+          git config --global user.name "GitHub Builder"
+          git config --global user.email "builder@github.com"
+          git config --global color.ui false
+
+          repo init --depth=1 -u https://github.com -b lineage-15.1
+
+          cat << 'EOF' > .repo/local_manifests/gtexswifi.xml
+          <?xml version="1.0" encoding="UTF-8"?>
+          <manifest>
+            <remote name="codeberg" fetch="https://codeberg.org" />
+
+            <project name="Abdulghani121/android_device_samsung_gtexswifi"
+                     path="device/samsung/gtexswifi"
+                     remote="codeberg" revision="los15.1" />
+
+            <project name="Abdulghani121/android_kernel_samsung_gtexswifi"
+                     path="kernel/samsung/gtexswifi"
+                     remote="codeberg" revision="los15.1" />
+
+            <project name="Abdulghani121/android_hardware_sprd"
+                     path="hardware/sprd"
+                     remote="codeberg" revision="los15.1" />
+
+            <project name="Abdulghani121/android_prebuilts_gcc_linux-x86_arm_arm-eabi-7.5"
+                     path="prebuilts/gcc/linux-x86/arm/arm-eabi-7.5"
+                     remote="codeberg" revision="linaro-7.5.0-2019.12" />
+
+            <project name="Abdulghani121/vendor_samsung_gtexswifi"
+                     path="vendor/samsung/gtexswifi"
+                     remote="codeberg" revision="cm-14.1" />
+
+            <project name="LineageOS/android_external_stlport"
+                     path="external/stlport"
+                     remote="github" revision="lineage-15.1" />
+          </manifest>
+          EOF
+
+      - name: Sync Sources & Clean .repo to Save Space
+        run: |
+          cd /mnt/android/lineage
+          repo sync -c --no-clone-bundle --no-tags --depth=1 -j$(nproc)
+          rm -rf .repo
+          df -h
+
+      - name: Build LineageOS 15.1
+        run: |
+          cd /mnt/android/lineage
+          export LC_ALL=C
+          export USE_CCACHE=0
+          export JACK_SERVER_VM_ARGUMENTS="-Dfile.encoding=UTF-8 -XX:+TieredCompilation -Xmx4g"
+          source build/envsetup.sh
+          lunch lineage_gtexswifi-userdebug
+          mka bacon -j$(nproc)
+
+      - name: Upload Built ROM
+        uses: actions/upload-artifact@v4
+        with:
+          name: lineage-15.1-gtexswifi
+          path: /mnt/android/lineage/out/target/product/gtexswifi/lineage-15.1-*.zip
