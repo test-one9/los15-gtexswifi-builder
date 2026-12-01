@@ -5,7 +5,7 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-22.04
+    runs-on: ubuntu-latest
 
     steps:
       - name: Maximize Disk Space on GitHub Runner
@@ -14,47 +14,46 @@ jobs:
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/local/lib/android /opt/hostedtoolcache/CodeQL
           sudo docker image prune --all --force || true
           sudo apt-get clean
+          mkdir -p /mnt/android/lineage
+          sudo chmod -R 777 /mnt/android
           df -h
 
-      - name: Configure Swap & Environment
+      - name: Configure Swap
         run: |
-          sudo fallocate -l 12G /mnt/swapfile
+          sudo fallocate -l 16G /mnt/swapfile
           sudo chmod 600 /mnt/swapfile
           sudo mkswap /mnt/swapfile
           sudo swapon /mnt/swapfile
           free -h
 
-      - name: Install Build Dependencies
+      - name: Build LineageOS 15.1 inside Ubuntu 18.04 Container
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
-            git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev \
-            lib32z1-dev liblz4-tool libncurses5 libncurses5-dev libsdl1.2-dev \
-            libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool \
-            squashfs-tools xsltproc zip zlib1g-dev openjdk-8-jdk python2
-          sudo ln -sf /usr/bin/python2 /usr/bin/python
-          sudo update-java-alternatives -s java-1.8.0-openjdk-amd64
+          docker run --rm \
+            -v /mnt/android:/mnt/android \
+            ubuntu:18.04 bash -c '
+              set -e
+              export DEBIAN_FRONTEND=noninteractive
+              apt-get update
+              apt-get install -y \
+                bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
+                git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev \
+                lib32z1-dev liblz4-tool libncurses5-dev libsdl1.2-dev \
+                libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool \
+                squashfs-tools xsltproc zip zlib1g-dev openjdk-8-jdk python
 
-      - name: Install Repo Tool
-        run: |
-          mkdir -p ~/.bin
-          curl https://googleapis.com > ~/.bin/repo
-          chmod a+x ~/.bin/repo
-          echo "$HOME/.bin" >> $GITHUB_PATH
+              curl -s https://googleapis.com > /usr/local/bin/repo
+              chmod a+x /usr/local/bin/repo
 
-      - name: Initialize Repo & Add gtexswifi Local Manifest
-        run: |
-          mkdir -p /mnt/android/lineage/.repo/local_manifests
-          cd /mnt/android/lineage
+              mkdir -p /mnt/android/lineage/.repo/local_manifests
+              cd /mnt/android/lineage
 
-          git config --global user.name "GitHub Builder"
-          git config --global user.email "builder@github.com"
-          git config --global color.ui false
+              git config --global user.name "GitHub Builder"
+              git config --global user.email "builder@github.com"
+              git config --global color.ui false
 
-          repo init --depth=1 -u https://github.com -b lineage-15.1
+              repo init --depth=1 -u https://github.com -b lineage-15.1
 
-          cat << 'EOF' > .repo/local_manifests/gtexswifi.xml
+              cat << "EOF" > .repo/local_manifests/gtexswifi.xml
           <?xml version="1.0" encoding="UTF-8"?>
           <manifest>
             <remote name="codeberg" fetch="https://codeberg.org" />
@@ -85,22 +84,17 @@ jobs:
           </manifest>
           EOF
 
-      - name: Sync Sources & Clean .repo to Save Space
-        run: |
-          cd /mnt/android/lineage
-          repo sync -c --no-clone-bundle --no-tags --depth=1 -j$(nproc)
-          rm -rf .repo
-          df -h
+              repo sync -c --no-clone-bundle --no-tags --depth=1 -j$(nproc)
+              rm -rf .repo
+              df -h
 
-      - name: Build LineageOS 15.1
-        run: |
-          cd /mnt/android/lineage
-          export LC_ALL=C
-          export USE_CCACHE=0
-          export JACK_SERVER_VM_ARGUMENTS="-Dfile.encoding=UTF-8 -XX:+TieredCompilation -Xmx4g"
-          source build/envsetup.sh
-          lunch lineage_gtexswifi-userdebug
-          mka bacon -j$(nproc)
+              export LC_ALL=C
+              export USE_CCACHE=0
+              export JACK_SERVER_VM_ARGUMENTS="-Dfile.encoding=UTF-8 -XX:+TieredCompilation -Xmx4g"
+              source build/envsetup.sh
+              lunch lineage_gtexswifi-userdebug
+              mka bacon -j$(nproc)
+            '
 
       - name: Upload Built ROM
         uses: actions/upload-artifact@v4
