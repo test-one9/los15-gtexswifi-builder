@@ -20,7 +20,7 @@ jobs:
 
       - name: Configure Swap
         run: |
-          sudo fallocate -l 16G /mnt/swapfile
+          sudo fallocate -l 12G /mnt/swapfile
           sudo chmod 600 /mnt/swapfile
           sudo mkswap /mnt/swapfile
           sudo swapon /mnt/swapfile
@@ -39,10 +39,12 @@ jobs:
                 git gnupg gperf imagemagick lib32ncurses5-dev lib32readline-dev \
                 lib32z1-dev liblz4-tool libncurses5-dev libsdl1.2-dev \
                 libssl-dev libxml2 libxml2-utils lzop pngcrush rsync schedtool \
-                squashfs-tools xsltproc zip zlib1g-dev openjdk-8-jdk python
+                squashfs-tools xsltproc zip zlib1g-dev openjdk-8-jdk python python3 ca-certificates
 
-              curl -s https://googleapis.com > /usr/local/bin/repo
-              chmod a+x /usr/local/bin/repo
+              mkdir -p ~/bin
+              curl -fSL https://storage.googleapis.com/git-repo-downloads/repo -o ~/bin/repo
+              chmod a+x ~/bin/repo
+              export PATH="$HOME/bin:$PATH"
 
               mkdir -p /mnt/android/lineage/.repo/local_manifests
               cd /mnt/android/lineage
@@ -51,7 +53,7 @@ jobs:
               git config --global user.email "builder@github.com"
               git config --global color.ui false
 
-              repo init --depth=1 -u https://github.com -b lineage-15.1
+              repo init --depth=1 -u https://github.com -b lineage-15.1 --repo-rev=v2.32
 
               cat << "EOF" > .repo/local_manifests/gtexswifi.xml
           <?xml version="1.0" encoding="UTF-8"?>
